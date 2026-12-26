@@ -90,7 +90,7 @@ runs:
 
     - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # 7.0.0
       with:
-        node-version: "22.13"
+        node-version: "24.22.1"
         cache: yarn
 
     - name: Install test/appium-orchestrator dependencies
@@ -122,7 +122,7 @@ runs:
         PLATFORM: ${{ inputs.platform }}
         ANDROID_PACKAGE: ${{ inputs.android-package }}
         IOS_BUNDLE_ID: ${{ inputs.ios-bundle-id }}
-        SUITES: voice-api-test,errors-test,connect-options-test,outgoing-call-test,call-controls-test,call-message-test,preflight-test,ice-test
+        SUITES: voice-api-test,errors-test,connect-options-test,outgoing-call-test,call-controls-test,call-message-test,preflight-test,ice-test,turbomodule-test
         RESULTS_JSON: ${{ github.workspace }}/temp/results.json
       run: |
         set -euo pipefail

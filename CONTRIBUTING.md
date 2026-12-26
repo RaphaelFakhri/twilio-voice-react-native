@@ -1,5 +1,23 @@
 # Contributing
 
+This repository is publicly available and maintained by Twilio under a limited external contribution model.
+
+## Pull requests
+
+Due to limited maintenance capacity, external pull requests are not currently accepted.
+
+## GitHub Issues
+
+GitHub Issues may be used to report reproducible bugs or provide feature feedback about this SDK. Issues are reviewed on a best-effort basis, with no SLA or guaranteed response.
+
+GitHub Issues are not an official Twilio support channel. For production issues, general usage questions, or account-specific assistance, please contact [Twilio Support](https://help.twilio.com/). If you have a Twilio account manager, you may also escalate through them.
+
+Do not share [Personally Identifiable Information (PII)](https://www.twilio.com/docs/glossary/what-is-personally-identifiable-information-pii) or sensitive account information, including access tokens, API keys, and credentials, in issues, logs, or screenshots.
+
+## Security vulnerabilities
+
+Report security vulnerabilities privately through [Twilio's Vulnerability Disclosure Program](https://www.twilio.com/en-us/security/vulnerability-disclosure-program), rather than public GitHub Issues.
+
 We want this community to be friendly and respectful to each other. Please follow it in all your interactions with the project.
 
 > All third-party contributors acknowledge that any contributions they provide will be made under the same open-source license that the open-source project is provided under.
@@ -163,13 +181,16 @@ Our pre-commit hooks verify that the linter and tests pass when committing.
 
 ### Publishing to npm
 
-We use [release-it](https://github.com/release-it/release-it) to make it easier to publish new versions. It handles common tasks like bumping version based on semver, creating tags and releases etc.
+Releases are published by two manually dispatched GitHub Actions workflows. Each workflow file documents its inputs and jobs in detail.
 
-To publish new versions, run the following:
-
-```sh
-yarn release
-```
+1. Run the [Prepare Release](.github/workflows/prepare-release.yml) workflow with the version to release, e.g. `2.0.0` or `2.0.0-rc1`. The Prepare Release workflow bumps the version, builds the SDK, and pushes a `release/<version>` branch and a `<version>` tag. Then the Prepare Release workflow dispatches CI on the `release/<version>` branch. Release candidates are never published, so stop here for a release candidate.
+2. Wait for the CI run on the `release/<version>` branch to pass. The Release workflow refuses to publish, even in a dry run, until a dispatched CI run passes on the release commit. If no CI run started, dispatch CI on the `release/<version>` branch by hand. See [Release gate](.github/workflows/README.md#release-gate).
+3. Run the [Release](.github/workflows/release.yml) workflow from the `release/<version>` branch. The Release workflow publishes to npm, creates the GitHub Release, and optionally moves the `latest` tag. Set these inputs deliberately:
+   - `dry_run` defaults to true. Uncheck `dry_run` to release for real. A dry run leaves a draft GitHub Release behind, which is safe to delete.
+   - `npm_dist_tag` defaults to `latest`. Use `latest` for a general release, `preview` for a preview, `beta` for a beta, and `backport` for a patch to an older major version.
+   - `development_version` is the next development version, e.g. `2.0.1-dev`. Always set `development_version`. The Release workflow commits the development version onto the release branch and removes the built artifacts that the Prepare Release workflow committed.
+4. Edit the GitHub Release to replace its placeholder notes.
+5. Merge the `release/<version>` branch into `main` through a pull request. If `development_version` was left blank, do not merge the branch, because the branch still contains the built artifacts.
 
 ### Scripts
 
@@ -185,17 +206,12 @@ The `package.json` file contains various scripts for common tasks:
 - `yarn build:docs`: regenerate the API report and the Markdown API reference under `docs/api`.
 - `yarn app`: run the full gate, then install dependencies for `test/app`.
 
-### Sending a pull request
+### Collaborator pull requests
 
-> **Working on your first pull request?** You can learn how from this _free_ series: [How to Contribute to an Open Source Project on GitHub](https://egghead.io/series/how-to-contribute-to-an-open-source-project-on-github).
-
-When you're sending a pull request:
-
-- Prefer small pull requests focused on one change.
-- Verify that linters and tests are passing.
-- Review the documentation to make sure it looks good.
-- Follow the pull request template when opening a pull request.
-- For pull requests that change the API or implementation, discuss with maintainers first by opening an issue.
+Keep pull requests focused on one change. Verify that linters and tests pass,
+review affected documentation, and follow the pull request template. Collaborators
+changing the API or implementation should discuss the change with maintainers
+before opening a pull request.
 
 ## Code of Conduct
 
@@ -238,7 +254,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ### Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [INSERT CONTACT METHOD]. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [open-source@twilio.com](mailto:open-source@twilio.com). All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

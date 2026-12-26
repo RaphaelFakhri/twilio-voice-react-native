@@ -1,5 +1,5 @@
 # Twilio Voice React Native SDK
-[![NPM](https://img.shields.io/npm/v/%40twilio/voice-react-native-sdk.svg?color=blue)](https://www.npmjs.com/package/%40twilio/voice-react-native-sdk) [![CircleCI](https://dl.circleci.com/status-badge/img/gh/twilio/twilio-voice-react-native/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/gh/twilio/twilio-voice-react-native/tree/main)
+[![NPM](https://img.shields.io/npm/v/%40twilio/voice-react-native-sdk.svg?color=blue)](https://www.npmjs.com/package/%40twilio/voice-react-native-sdk) [![CI](https://github.com/twilio/twilio-voice-react-native/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/twilio/twilio-voice-react-native/actions/workflows/ci.yml)
 
 Twilio's Voice React Native SDK allows you to add real-time voice and PSTN calling to your React Native apps.
 
@@ -32,6 +32,10 @@ Once the package has been installed to your React Native application, there are 
 
 These apply to every application, Expo and framework-less (bare) alike.
 
+- React Native 0.76 or later, for version 1.9.0 and later of the SDK. The SDK
+  supports TurboModules, which requires React Native 0.76 or later. Applications
+  on earlier versions should stay on 1.8.x.
+
 - A Twilio **Push Credential** for each platform you support. Incoming calls do not arrive without
   one. The [iOS](https://github.com/twilio/voice-quickstart-ios) and
   [Android](https://github.com/twilio/voice-quickstart-android) voice quickstarts cover the Apple
@@ -48,8 +52,8 @@ is built. The prerequisites above apply either way.
 
 | Your app | What to do |
 | --- | --- |
-| Expo | Add the config plugin. See [Expo setup](./docs/expo/app-config.md). The plugin applies the native wiring during `expo prebuild` |
-| Framework-less (bare) React Native | Wire the native files once by hand. See the Getting Started guides below |
+| Expo | Add the config plugin. See [Expo setup](./docs/expo/app-config.md). The plugin applies the native settings during `expo prebuild` |
+| Framework-less (bare) React Native | Follow the Getting Started guides below. On Android, the SDK sets itself up, so the `MainApplication` and `MainActivity` wiring is optional |
 
 Expo apps require a [development build](https://docs.expo.dev/develop/development-builds/introduction/);
 Expo Go is not supported, because this library contains native code that Expo Go does not include.
@@ -64,17 +68,28 @@ Expo Go is not supported, because this library contains native code that Expo Go
 
 If you are on `2.0.0-preview.x`, see the [migration notes](./CHANGELOG.md#migrating-from-200-previewx).
 
-Verified for 1.8.0:
+Build verification for 1.9.0:
 
-| Configuration | Versions exercised |
+| Configuration | Versions |
 | --- | --- |
-| Expo SDK | 52, 53, 54, 55, 56, 57 |
-| React Native, through those Expo versions | 0.76.9, 0.79.6, 0.81.5, 0.83.10, 0.85.3, 0.86.3 |
-| React Native, bare | 0.83.6 |
-| Android API level | 24, 31, 34, 36, 37 |
-| iOS | 26.6.1 |
+| Expo SDK | 52, 53, 54, 55, 56, 57, 58 |
+| React Native, through those Expo versions | 0.76.9, 0.79.6, 0.81.5, 0.83.10, 0.85.3, 0.86.3, 0.88.2 |
+| React Native, bare | 0.76.9, 0.83.6 |
 
-`minSdkVersion` remains 24. Versions outside this list are expected to work but are untested.
+React Native 0.89, which is bare 0.89.0 and Expo SDK 59, builds on iOS. On Android, React Native 0.89
+builds only with a workaround. See [Known Issues](./KNOWN_ISSUES.md).
+
+Run verification for 1.9.0. An app that uses the SDK was installed, and placed and received calls:
+
+| Configuration | Versions |
+| --- | --- |
+| Android API level | 28, 31, 33, 36, 37 |
+| iOS | 27.2.1 |
+
+On Android, an app that builds a release with R8 enabled crashes on the first incoming call. See
+[Known Issues](./KNOWN_ISSUES.md).
+
+Build verification does not install or launch the app. `minSdkVersion` remains 24. Versions outside these lists have not been tested.
 
 ## Documentation
 
@@ -84,8 +99,7 @@ Verified for 1.8.0:
 >
 > **Using Expo?** The [Prerequisites](#prerequisites) above apply to you too. The config plugin
 > handles the rest during `expo prebuild`, so skip the Xcode capabilities, the Google Services
-> Gradle changes and the `MainActivity`/`MainApplication` wiring. See
-> [Expo setup](./docs/expo/app-config.md).
+> Gradle changes and the Android manifest keys. See [Expo setup](./docs/expo/app-config.md).
 
 #### iOS
 Learn how to get started for the [iOS platform](/docs/getting-started-ios.md).
@@ -105,12 +119,25 @@ To have your application implement or use its own `PushKit` delegate module, ple
 ### Out-of-band Firebase Messaging Service
 To have your application implement or use a different `FirebaseMessagingService` (such as OneSignal or RNFirebase), please see [this](/docs/out-of-band-firebase-messaging-service.md) document.
 
-## Issues and Support
-Please check out our [common issues](/COMMON_ISSUES.md) page or file any issues you find here on Github. For general inquiries related to the Voice SDK you can file a support ticket.
+<a id="issues-and-support"></a>
 
-Please ensure that you are not sharing any [Personally Identifiable Information(PII)](https://www.twilio.com/docs/glossary/what-is-personally-identifiable-information-pii) or sensitive account information (API keys, credentials, etc.) when reporting an issue.
+## Community Contributions and Support
 
-Please check out our [known issues](/KNOWN_ISSUES.md) for known bugs and workarounds.
+This repository is publicly available and maintained by Twilio under a limited external contribution model.
+
+Due to limited maintenance capacity, external pull requests are not currently accepted.
+
+GitHub Issues may be used to report reproducible bugs or provide feature feedback about this SDK. Issues are reviewed on a best-effort basis, with no SLA or guaranteed response.
+
+GitHub Issues are not an official Twilio support channel. For production issues, general usage questions, or account-specific assistance, please contact [Twilio Support](https://help.twilio.com/). If you have a Twilio account manager, you may also escalate through them.
+
+Do not share [Personally Identifiable Information (PII)](https://www.twilio.com/docs/glossary/what-is-personally-identifiable-information-pii) or sensitive account information, including access tokens, API keys, and credentials, in issues, logs, or screenshots.
+
+Report security vulnerabilities privately through [Twilio's Vulnerability Disclosure Program](https://www.twilio.com/en-us/security/vulnerability-disclosure-program), rather than public GitHub Issues.
+
+See [CONTRIBUTING.md](https://github.com/twilio/twilio-voice-react-native/blob/main/CONTRIBUTING.md) for reporting guidance.
+
+Before reporting a bug, check the [common issues](COMMON_ISSUES.md) and [known issues](KNOWN_ISSUES.md) for workarounds.
 
 ## Related
 - [Reference App](https://github.com/twilio/twilio-voice-react-native-app)

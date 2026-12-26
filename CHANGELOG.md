@@ -1,6 +1,8 @@
+:warning: **Important**: Version `1.9.0` adds TurboModule support and requires React Native 0.76 or later. Applications on earlier React Native versions should stay on `1.8.x`. Please refer to this [section](#upgrading-to-190) for more details.
+
 :warning: **Important**: If you are currently using a `2.0.0-preview.x` release and would like to migrate to `1.8.0` or later, please refer to this [section](#migrating-from-200-previewx) for more details.
 
-1.8.2 (In Progress)
+1.9.1 (In Progress)
 ===================
 
 ## Fixes
@@ -8,6 +10,301 @@
 - Fixed `Call` and `CallInvite` objects staying subscribed to native events after they finished.
 
   Every `Call` and `CallInvite` subscribed to the native event emitter when it was constructed and never unsubscribed. `Voice.getCalls()` and `Voice.getCallInvites()` also construct new objects on each call. Each finished call and each rejected or cancelled invite kept its subscription, and its listener ran for every later native event. A `Call` now unsubscribes after it disconnects or fails to connect, and a `CallInvite` unsubscribes after it is rejected or cancelled.
+
+1.9.0 (December 17, 2026)
+=========================
+
+## Highlights
+
+- **TurboModules.** The SDK now runs as a TurboModule on the React Native New
+  Architecture, which is the default from React Native 0.76. Earlier versions
+  used React Native's legacy native module API, which React Native has
+  deprecated, and relied on the New Architecture interop layer to run. Version
+  1.9.0 no longer depends on that interop layer.
+- **Android setup without code changes.** The Android SDK now sets itself up
+  when the application starts. Applications no longer need to manually set up
+  the `VoiceApplicationProxy` and `VoiceActivityProxy` in `MainApplication`
+  and `MainActivity`.
+
+## Upgrading to 1.9.0
+
+Use these steps when you move an application from `1.8.x` to `1.9.0`.
+
+### All Applications
+
+- Upgrade the application to React Native 0.76 or later. Applications on
+  earlier versions should stay on `1.8.x`.
+- Handle the new promise rejections, for example with `try` and `catch` around
+  each `await`. See [Behavior Changes](#behavior-changes) for the methods that
+  now reject.
+- If the application uses the Expo config plugin, clean the native projects
+  when you prebuild after the upgrade. A clean prebuild generates the native
+  projects without the 1.8 edits.
+
+### Android
+
+- Apply the React Native Gradle plugin. Applications created from the React
+  Native 0.71 or later template already apply the plugin.
+- Check for `InvalidStateError` instead of `InvalidArgumentError` when a call
+  or call invite no longer exists.
+- Check the action and the extras of the intent that the launcher activity
+  receives from an incoming call notification, not the intent flags.
+
+### iOS
+
+- If the application patches the iOS native files, such as with
+  `patch-package`, rename the patches to the `.mm` file names.
+
+### Optional Steps
+
+- On Android, remove the `VoiceApplicationProxy` and `VoiceActivityProxy`
+  wiring from `MainApplication` and `MainActivity`. If this `< 1.9.0` wiring is
+  not removed, it will not cause issues, but the wiring is no longer needed.
+  Removing `VoiceActivityProxy` also turns off the lock screen display and the
+  permission requests of the launcher activity. See
+  [Launcher Activity Behavior](#launcher-activity-behavior).
+
+### Launcher Activity Behavior
+
+The launcher activity keeps its 1.8 behavior after the upgrade. The behavior
+covers two things. The launcher activity shows over the lock screen, and the
+launcher activity requests the `RECORD_AUDIO`, `BLUETOOTH_CONNECT` and
+`POST_NOTIFICATIONS` permissions. In 1.9.0, the
+`com.twilio.voice.launcher_window_flags` and
+`com.twilio.voice.launcher_permission_prompt` meta-data keys in
+`AndroidManifest.xml` turn on each behavior. Both keys default to `false`.
+
+| Your 1.8 setup | What 1.9.0 does | To change the behavior |
+| --- | --- | --- |
+| Bare, with `VoiceActivityProxy` | `VoiceActivityProxy` still applies both behaviors. | Removing `VoiceActivityProxy` turns off both behaviors. To keep a behavior, set its key to `true`. |
+| Bare, without `VoiceActivityProxy` | Nothing changes. Both behaviors stay off. | Set a key to `true` to turn on its behavior. |
+| Expo config plugin | The plugin sets both keys to `true`. The 1.8 plugin added `VoiceActivityProxy` for you, so both behaviors stay on. | Set the `launcherWindowFlags` or `launcherPermissionPrompt` plugin option to `false`. |
+
+An Expo application upgraded without a clean prebuild keeps the 1.8
+`VoiceActivityProxy` edits. The application behaves as in 1.8, but setting
+`launcherWindowFlags` or `launcherPermissionPrompt` to `false` has no effect
+until a clean prebuild removes the edits.
+
+## Behavior Changes
+
+Each change says what the application must do to account for the behavior
+change.
+
+### Both Platforms
+
+- `AudioDevice.select()` now rejects with an `InvalidStateError` when no audio
+  device matches the `AudioDevice` uuid. Earlier versions resolved, and the
+  selection silently did not apply. Handle the rejection.
+- `CallInvite.reject()` now rejects with an `InvalidStateError` when no native
+  call invite matches the `CallInvite` uuid. Earlier versions resolved and
+  discarded the failure. Handle the rejection.
+
+### Android
+
+- A method now rejects with an `InvalidStateError` instead of an
+  `InvalidArgumentError` when no native call or call invite matches the uuid.
+  iOS already rejected with an `InvalidStateError` in this case. This applies
+  to `Call.disconnect()`, `Call.getStats()`, `Call.hold()`, `Call.mute()`,
+  `Call.postFeedback()`, `Call.sendDigits()`, `Call.sendMessage()`,
+  `CallInvite.accept()` and `CallInvite.sendMessage()`. Android still rejects
+  with an `InvalidArgumentError` when the uuid is not a valid UUID string.
+  Check for an `InvalidStateError` after a call or call invite ends.
+- The launcher activity now receives a copy of the incoming call notification
+  intent when the user taps the notification or its Accept action. The copy
+  keeps the action and the extras, but not the intent flags, and can have
+  `FLAG_ACTIVITY_BROUGHT_TO_FRONT` added. Check the action and the extras, not
+  the intent flags.
+- `CallInvite.Event.NotificationTapped` is now raised when the application
+  becomes visible, instead of when the launcher activity is created. When the
+  call invite is cancelled before the application is visible, the SDK does not
+  raise `CallInvite.Event.NotificationTapped`, and the application receives
+  `CallInvite.Event.Cancelled` instead. For example, on a locked phone, the
+  permission dialog of `VoiceActivityProxy` can cover the launcher activity
+  until the caller hangs up. Handle `CallInvite.Event.Cancelled` as well as
+  `CallInvite.Event.NotificationTapped`.
+
+### iOS
+
+- `AudioDevice.select()` now rejects with an `InvalidStateError` when the audio
+  session refuses the route. Earlier versions resolved, and the selection
+  silently did not apply. For example, selecting the speaker while no call is
+  in progress rejects, because the audio session can only route to the speaker
+  during a call. Select the speaker during a call.
+- `CallInvite.accept()` now rejects with an `InvalidStateError` when no native
+  call invite matches the `CallInvite` uuid. Earlier versions never settled
+  the promise. For example, no native call invite matches after the caller
+  cancels the call invite, or after the call invite is declined from the
+  CallKit UI. Handle the rejection.
+- `CallInvite.sendMessage()` now rejects with an `InvalidStateError` after the
+  `CallInvite` is accepted. Earlier versions sent the message on the accepted
+  call instead. Use `Call.sendMessage()` on the `Call` that
+  `CallInvite.accept()` resolves with.
+- `CallInvite.sendMessage()` now rejects with an `InvalidStateError` when the
+  native SDK drops the message. Earlier versions resolved with an
+  `OutgoingCallMessage` that never raised the `Sent` or `Failure` event.
+  Handle the rejection.
+- `CallInvite.reject()` now rejects with an `InvalidStateError` after the
+  `CallInvite` is accepted. Earlier versions disconnected the accepted call
+  instead. Use `Call.disconnect()` on the `Call` that `CallInvite.accept()`
+  resolves with.
+- The high packet loss quality warning in the
+  `Call.Event.QualityWarningsChanged` and `PreflightTest.Event.QualityWarning`
+  events now arrives as `Call.QualityWarning.HighPacketLoss`
+  (`high-packet-loss`). Earlier versions sent `high-packets-lost-fraction`,
+  which matched no `Call.QualityWarning` value. Compare against
+  `Call.QualityWarning.HighPacketLoss` instead of
+  `high-packets-lost-fraction`.
+
+## Features
+
+### TurboModules
+
+- The SDK's `peerDependencies` now require `react-native` `>=0.76`, so package
+  managers warn when an application uses an earlier version.
+
+### Android Initialization
+
+- The Android SDK now sets itself up when the application process starts. An
+  application without the `VoiceApplicationProxy` and `VoiceActivityProxy`
+  wiring receives and answers incoming calls, answers a call from the
+  notification Accept action, and raises `CallInvite.Event.NotificationTapped`
+  when the user taps the notification. An application that keeps the wiring
+  does not need to change. See the updated getting-started guides for
+  [Java](/docs/getting-started-android-java.md) or
+  [Kotlin](/docs/getting-started-android-kotlin.md).
+- An application without `VoiceActivityProxy` can turn on the 1.8 launcher
+  activity behavior with two `AndroidManifest.xml` meta-data keys. Both keys
+  default to `false`.
+  - `com.twilio.voice.launcher_window_flags` lets the launcher activity show
+    over the lock screen.
+  - `com.twilio.voice.launcher_permission_prompt` makes the launcher activity
+    request the microphone, Bluetooth and notification permissions.
+- The Expo config plugin has the new `launcherWindowFlags` and
+  `launcherPermissionPrompt` options. Both options default to `true`. Set an
+  option to `false` to turn off its key.
+
+### RTCStats
+
+- `RTCStats.IceCandidatePairStats` has the new `requestsReceived` and
+  `responsesReceived` fields, and `RTCStats.RemoteTrackStats` has the new
+  `bytesReceived` field. These fields hold the values that the native layer
+  reports.
+
+## Changes
+
+### Android Initialization
+
+- The SDK now sets itself up before `Application.onCreate()` runs. A
+  `VoiceApplicationProxy.onCreate()` call in an application that keeps the 1.8
+  wiring then does nothing. When the application removed the
+  `androidx.startup.InitializationProvider` entry, the
+  `VoiceApplicationProxy.onCreate()` call is what sets up the SDK.
+- The SDK adds the `androidx.startup:startup-runtime` 1.1.1 dependency, and
+  merges an `androidx.startup.InitializationProvider` entry into the
+  application manifest. An application that removes that entry still works.
+  The SDK then sets itself up the first time the application uses it.
+- `VoiceActivityProxy.onNewIntent()` and `VoiceActivityProxy.onCreate()` no
+  longer pass the activity intent to the SDK. Launch intents and deep-link
+  intents to the launcher activity no longer start the SDK.
+- An incoming call notification that a 1.8 build posted, and that still shows
+  after the upgrade, only opens the application.
+
+### Expo Config Plugin
+
+- The Expo config plugin no longer edits `MainApplication.kt` and
+  `MainActivity.kt`. The plugin writes the two launcher meta-data keys
+  instead. A project that keeps the 1.8 edits still builds and still works.
+  The prebuild now warns when `MainActivity` or `MainApplication` still has
+  the 1.8 edits.
+- The Expo config plugin no longer fails the prebuild when another config
+  plugin overrides `onNewIntent`, `onDestroy` or `onTerminate`, or when
+  `MainApplication` or `MainActivity` is a Java file. The plugin now fails the
+  prebuild when `launcherWindowFlags` or `launcherPermissionPrompt` is not
+  `true` or `false`.
+
+### iOS Native Files
+
+- `TwilioVoiceReactNative.m` and the `TwilioVoiceReactNative+*.m` files now
+  use the `.mm` extension.
+
+### Deprecations
+
+- `RTCStats.IceCandidatePairStats.requestsReceieved`,
+  `RTCStats.IceCandidatePairStats.responsesRecieved` and
+  `RTCStats.RemoteTrackStats.bytesRecieved` are deprecated. These misspelled
+  fields never held a value. Use `requestsReceived`, `responsesReceived` and
+  `bytesReceived` instead.
+
+## Fixes
+
+- Fixed a memory leak when sending call messages. Earlier versions retained
+  every sent message for the life of the application.
+
+### Platform Specific Fixes
+
+#### Android
+
+- `CallInvite.isValid()` now resolves `true`. Earlier versions rejected.
+- An application whose launcher is an `activity-alias` no longer crashes when
+  the SDK shows the incoming call notification.
+- `VoiceApplicationProxy.onCreate()` now sets up the SDK once, however many
+  `VoiceApplicationProxy` objects the application creates. Earlier versions
+  replaced the first `VoiceApplicationProxy` with each new one.
+
+#### iOS
+
+- Fixed the iOS podspec source URL. Installs through React Native or Expo
+  autolinking were not affected.
+
+## Known Issues
+
+- On iOS, selecting the earpiece audio device keeps the audio on a connected
+  Bluetooth headset. The CallKit audio picker can route the audio to the
+  earpiece. This was observed with 1.9.0.
+- On Android, an application that builds a release with R8 enabled crashes on
+  the first incoming call, and no incoming call notification appears. This was
+  observed with 1.9.0. The issue has not been checked on earlier versions.
+- On Android, an application on React Native 0.89 fails to build, because the
+  compile SDK version that the SDK declares is too low. This affects bare
+  React Native 0.89 applications and Expo SDK 59 applications. iOS is not
+  affected. SDK 1.8.2 has the same issue.
+  - Bare applications can work around the issue. Set
+    `TwilioVoiceReactNative_compileSdkVersion` to 36 or higher in the `ext`
+    block of the root `android/build.gradle`.
+  - No Expo workaround has been verified.
+
+1.8.2 (December 7, 2026)
+========================
+
+## Fixes
+
+### Platform Specific Fixes
+
+#### Android
+
+- Fixed app crashes when building call notifications.
+  - An incoming call crashed the app when the caller identity contained `$`
+    or `\`.
+  - With a contact handle template set, an incoming call crashed the app when
+    a custom TwiML parameter value used in the template contained `$` or `\`
+    or was empty, or when any custom parameter key was not a valid regular
+    expression.
+  - An outgoing call crashed the app when the call recipient contained `$` or
+    `\`.
+  - A call crashed the app when the caller name was empty.
+- The `${from}`, `${to}` and `${KEY}` placeholders in call notifications are
+  now replaced literally, matching iOS. A custom parameter key now matches only
+  its exact `${KEY}` placeholder.
+- A `\` or `$0` in a caller identity, call recipient or custom parameter value
+  now shows as sent. Before this change, a `\` that did not crash the app was
+  dropped, so `C:\x` showed as `C:x`, and `$0` showed the placeholder itself.
+  Apps that escape these characters to avoid the crash no longer need to on
+  this version. Older versions still crash on unescaped values.
+- When the caller name would be empty, the call notification now shows the
+  `unknown_call_recipient` string resource, which defaults to `Unknown`.
+- If building the caller name for a call notification fails, the call
+  notification now shows the `unknown_call_recipient` string resource instead
+  of crashing the app, so the call still rings.
 
 1.8.1 (October 12, 2026)
 ========================
